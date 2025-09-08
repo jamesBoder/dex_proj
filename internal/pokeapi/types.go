@@ -20,3 +20,9 @@ type PokeAPILocationAreaResponse struct {
 		// we can ignore the version details for now
 	} `json:"pokemon_encounters"`
 }
+
+type Pokemon struct {
+	Name           string `json:"name"`
+	BaseExperience int    `json:"base_experience"`
+	// Add other fields as needed
+}

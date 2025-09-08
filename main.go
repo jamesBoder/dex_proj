@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math/rand"
 	"net/http"
 	"os"
 	"strings"
@@ -219,10 +220,68 @@ func commandExplore(area_name string, cfg *Config) error {
 	}
 }
 
+// Add a catch Pokemon command. Takes name of Pokemon as argument
+func commandCatch(name string, cfg *Config) error {
+	// define the endpoint URL
+	url := fmt.Sprintf("https://pokeapi.co/api/v2/pokemon/%s", name)
+
+	// Print message saying you're trying to catch the pokemon
+	fmt.Printf("Throwing a Pokeball at %s...\n", name)
+	// Simulate a short delay
+	time.Sleep(2 * time.Second)
+
+	// make a GET request to the PokeAPI area endpoint
+	resp, err := http.Get(url)
+	if err != nil {
+		return err
+	}
+
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("unexpected status: %s", resp.Status)
+	}
+
+	// read resp.Body into a byte slice using io.ReadCloser
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return err
+	}
+
+	// unmarshal the byte slice into a PokeAPILocationAreaResponse struct
+	var pokemonResponse pokeapi.Pokemon
+	err = json.Unmarshal(data, &pokemonResponse)
+	if err != nil {
+		return err
+	}
+
+	// Use rand.Intn(pokemonResponse.BaseExperience) to determine if the catch is successful
+	// If the random number is greater than half the base_experience, the catch is successful
+	// Otherwise, the catch fails
+	// Print a message indicating whether the catch was successful or not
+	// If successful, print "You caught [pokemon name]!"
+	// If failed, print "[pokemon name] escaped!"
+
+	rand.Seed(time.Now().UnixNano())
+
+	catchSuccess := rand.Intn(pokemonResponse.BaseExperience)
+
+	if catchSuccess > (pokemonResponse.BaseExperience / 2) {
+		fmt.Printf("%s was caught!\n", name)
+		// Add Pokemon to the Pokedex
+		cfg.Pokedex[pokemonResponse.Name] = pokemonResponse
+	} else {
+		fmt.Printf("%s escaped!\n", name)
+	}
+
+	return nil
+}
+
 type Config struct {
 	nextPageURL *string
 	prevPageURL *string
 	c           *pokecache.Cache
+	Pokedex     map[string]pokeapi.Pokemon
 }
 
 // Initialize the command map in an init function
@@ -253,6 +312,11 @@ func init() {
 			description: "List the pokemon in a location area",
 			callback:    nil, // special handling in main loop
 		},
+		"catch": {
+			name:        "catch <pokemon_name>",
+			description: "Attempt to catch a pokemon by name",
+			callback:    nil, // special handling in main loop
+		},
 	}
 }
 
@@ -263,7 +327,10 @@ func main() {
 	scanner := bufio.NewScanner(os.Stdin)
 
 	// create a new config struct
-	cfg := &Config{}
+	cfg := &Config{
+		c:       pokecache.NewCache(5 * time.Minute),
+		Pokedex: make(map[string]pokeapi.Pokemon),
+	}
 
 	// Create a new cache with a duration of 5 minutes
 	cfg.c = pokecache.NewCache(5 * time.Second)
@@ -285,6 +352,17 @@ func main() {
 					}
 					continue // Skip the normal command processing
 				}
+
+				// Handle catch command specially
+				if len(cleaned) >= 2 && cleaned[0] == "catch" {
+					pokemon_name := cleaned[1]
+					err := commandCatch(pokemon_name, cfg)
+					if err != nil {
+						fmt.Println("Error:", err)
+					}
+					continue
+				}
+
 				// if command exists in map, call the callback function
 				if cmd, ok := command[cleaned[0]]; ok {
 					err := cmd.callback(cfg)
