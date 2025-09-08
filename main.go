@@ -277,6 +277,43 @@ func commandCatch(name string, cfg *Config) error {
 	return nil
 }
 
+// Add an Inspect command to view details of a caught Pokemon
+func commandInspect(name string, cfg *Config) error {
+	if pokemon, exists := cfg.Pokedex[name]; exists {
+		fmt.Printf("Name: %s\n", name)
+		fmt.Printf("Height: %d\n", pokemon.Height)
+		fmt.Printf("Weight: %d\n", pokemon.Weight)
+		// Print pokemon.Stats
+		fmt.Println("Stats:")
+		for _, stat := range pokemon.Stats {
+			fmt.Printf("  -%s: %d\n", stat.Stat.Name, stat.BaseStat)
+		}
+		// Print pokemon.Types
+		fmt.Println("Types:")
+		for _, t := range pokemon.Types {
+			fmt.Printf("  - %s\n", t.Type.Name)
+		}
+
+	} else {
+		fmt.Printf("you have not caught that pokemon\n")
+	}
+	return nil
+}
+
+// Add a pokedex command. It takes no arguments but prints a list of all the names of the caught pokemon
+// along with their base experience
+func commandPokedex(cfg *Config) error {
+	if len(cfg.Pokedex) == 0 {
+		fmt.Println("You have not caught any pokemon yet.")
+		return nil
+	}
+	fmt.Println("Caught Pokemon:")
+	for name, pokemon := range cfg.Pokedex {
+		fmt.Printf("- %s (Base Experience: %d)\n", name, pokemon.BaseExperience)
+	}
+	return nil
+}
+
 type Config struct {
 	nextPageURL *string
 	prevPageURL *string
@@ -316,6 +353,16 @@ func init() {
 			name:        "catch <pokemon_name>",
 			description: "Attempt to catch a pokemon by name",
 			callback:    nil, // special handling in main loop
+		},
+		"inspect": {
+			name:        "inspect <pokemon_name>",
+			description: "View details of a caught pokemon",
+			callback:    nil, // special handling in main loop
+		},
+		"pokedex": {
+			name:        "pokedex",
+			description: "List all caught pokemon",
+			callback:    nil,
 		},
 	}
 }
@@ -357,6 +404,25 @@ func main() {
 				if len(cleaned) >= 2 && cleaned[0] == "catch" {
 					pokemon_name := cleaned[1]
 					err := commandCatch(pokemon_name, cfg)
+					if err != nil {
+						fmt.Println("Error:", err)
+					}
+					continue
+				}
+
+				// Handle inspect command specially
+				if len(cleaned) >= 2 && cleaned[0] == "inspect" {
+					pokemon_name := cleaned[1]
+					err := commandInspect(pokemon_name, cfg)
+					if err != nil {
+						fmt.Println("Error:", err)
+					}
+					continue
+				}
+
+				// Handle pokedex command specially
+				if len(cleaned) == 1 && cleaned[0] == "pokedex" {
+					err := commandPokedex(cfg)
 					if err != nil {
 						fmt.Println("Error:", err)
 					}
