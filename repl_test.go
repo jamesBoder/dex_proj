@@ -10,8 +10,8 @@ func TestCleanInput(t *testing.T) {
 		expected []string
 	}{
 		{
-			input:    "  hello world!  ",
-			expected: []string{"hello", "world!"},
+			input:    "  box head!  ",
+			expected: []string{"box", "head!"},
 		},
 	}
 
